@@ -197,6 +197,8 @@ function OrderConfirmationModal({
   cart,
   subtotal,
   discountVal,
+  isDelivery,
+  deliveryFeeVal,
   total,
   effectivePaid,
   changeAmount,
@@ -214,6 +216,8 @@ function OrderConfirmationModal({
   cart: CartItem[];
   subtotal: number;
   discountVal: number;
+  isDelivery: boolean;
+  deliveryFeeVal: number;
   total: number;
   effectivePaid: number;
   changeAmount: number;
@@ -337,6 +341,12 @@ function OrderConfirmationModal({
                 <div className="flex justify-between text-rose-600 font-medium">
                   <span>{t("pos.discountApplied")}</span>
                   <span className="font-mono tabular-nums">-{t("pos.money", { amount: discountVal.toLocaleString() })}</span>
+                </div>
+              )}
+              {isDelivery && (
+                <div className="flex justify-between text-indigo-700 font-medium">
+                  <span>{t("pos.deliveryFeeApplied")}</span>
+                  <span className="font-mono tabular-nums">+{t("pos.money", { amount: deliveryFeeVal.toLocaleString() })}</span>
                 </div>
               )}
               <div className="flex items-baseline justify-between border-t border-zinc-200/70 pt-1.5 font-bold">
@@ -545,6 +555,14 @@ function SaleReceiptModal({
                 <span>{t("pos.creditBalanceAdded")}</span>
                 <span className="font-mono text-rose-600 tabular-nums">+{t("pos.money", { amount: debt.toLocaleString() })}</span>
               </div>
+            </div>
+          )}
+
+          {/* Delivery Fee if applicable */}
+          {sale.isDelivery && (
+            <div className="flex justify-between text-[11px] text-indigo-700 font-medium">
+              <span>{t("pos.deliveryFeeApplied")}</span>
+              <span className="font-mono tabular-nums">+{t("pos.money", { amount: parseFloat(sale.deliveryFee || "0").toLocaleString() })}</span>
             </div>
           )}
 
@@ -960,6 +978,8 @@ export default function PosPage() {
   // Cart State
   const [cart, setCart] = useState<CartItem[]>([]);
   const [discountVal, setDiscountVal] = useState<number>(0);
+  const [isDelivery, setIsDelivery] = useState<boolean>(false);
+  const [deliveryFeeVal, setDeliveryFeeVal] = useState<number>(0);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
   const [confirmClearCart, setConfirmClearCart] = useState(false);
 
@@ -1066,8 +1086,9 @@ export default function PosPage() {
   }, [cart]);
 
   const total = useMemo(() => {
-    return Math.max(0, subtotal - discountVal);
-  }, [subtotal, discountVal]);
+    const fee = isDelivery ? deliveryFeeVal : 0;
+    return Math.max(0, subtotal - discountVal + fee);
+  }, [subtotal, discountVal, isDelivery, deliveryFeeVal]);
 
   // Amount Paid & Debt
   const effectivePaid = useMemo(() => {
@@ -1193,6 +1214,8 @@ export default function PosPage() {
   function clearCart() {
     setCart([]);
     setDiscountVal(0);
+    setIsDelivery(false);
+    setDeliveryFeeVal(0);
     setAmountPaidInput("");
     setPaymentReference("");
     setValidationError("");
@@ -1258,6 +1281,8 @@ export default function PosPage() {
       subtotal,
       taxAmount: 0,
       discountAmount: discountVal,
+      isDelivery,
+      deliveryFee: isDelivery ? deliveryFeeVal : 0,
       totalAmount: total,
       paymentMethod,
       bankName: paymentMethod === "CASH" ? undefined : bankName,
@@ -1290,6 +1315,8 @@ export default function PosPage() {
       debtAmount: "0.00",
       subtotal: subtotal.toFixed(2),
       discountAmount: discountVal.toFixed(2),
+      isDelivery,
+      deliveryFee: (isDelivery ? deliveryFeeVal : 0).toFixed(2),
       paymentMethod,
       bankName,
       paymentReference: offlineReference + " (Offline - Pending Sync)",
@@ -1357,6 +1384,8 @@ export default function PosPage() {
           };
         }),
         discountAmount: discountVal,
+        isDelivery,
+        deliveryFee: isDelivery ? deliveryFeeVal : 0,
         totalAmount: total,
         amountPaid: effectivePaid,
         paymentMethod,
@@ -1880,6 +1909,35 @@ export default function PosPage() {
               <span>{t("pos.etb")}</span>
             </div>
           </div>
+          <div className="flex items-center justify-between text-zinc-500 min-h-6">
+            <label className="flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isDelivery}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setIsDelivery(checked);
+                  if (!checked) setDeliveryFeeVal(0);
+                }}
+                className="size-3.5 rounded border-zinc-300 text-[#5B4FE9] focus:ring-[#5B4FE9]"
+              />
+              <span className={isDelivery ? "font-medium text-zinc-800" : ""}>{t("pos.delivery")}</span>
+            </label>
+            {isDelivery && (
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  min="0"
+                  value={deliveryFeeVal || ""}
+                  onChange={(e) => setDeliveryFeeVal(Math.max(0, parseFloat(e.target.value) || 0))}
+                  placeholder="0"
+                  aria-label={t("pos.deliveryFee")}
+                  className="h-6 w-16 rounded border border-zinc-200 bg-white px-1.5 text-right font-mono text-xs focus:border-[#5B4FE9] focus:outline-none"
+                />
+                <span>{t("pos.etb")}</span>
+              </div>
+            )}
+          </div>
           <div className="flex items-baseline justify-between border-t border-zinc-100 pt-1.5">
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">{t("pos.totalPayable")}</span>
             <span className="font-mono text-lg font-bold text-zinc-950 tabular-nums">
@@ -2190,6 +2248,8 @@ export default function PosPage() {
           cart={cart}
           subtotal={subtotal}
           discountVal={discountVal}
+          isDelivery={isDelivery}
+          deliveryFeeVal={deliveryFeeVal}
           total={total}
           effectivePaid={effectivePaid}
           changeAmount={changeAmount}

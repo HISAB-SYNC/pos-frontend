@@ -535,6 +535,9 @@ function SaleReceiptModal({
   const discountNum = sale.discountAmount
     ? parseFloat(String(sale.discountAmount))
     : 0;
+  const deliveryNum = sale.isDelivery
+    ? parseFloat(String(sale.deliveryFee || "0"))
+    : 0;
 
   const method = (sale.paymentMethod || "CASH").toUpperCase();
   const paymentMethodLabel =
@@ -637,6 +640,12 @@ function SaleReceiptModal({
               <div className="flex justify-between text-emerald-600">
                 <span>{t("orders.discount")}:</span>
                 <span className="font-mono tabular-nums">-{discountNum.toFixed(2)} {t("shared.etb")}</span>
+              </div>
+            )}
+            {sale.isDelivery && (
+              <div className="flex justify-between text-indigo-700">
+                <span>{t("orders.deliveryFee")}:</span>
+                <span className="font-mono tabular-nums">+{deliveryNum.toFixed(2)} {t("shared.etb")}</span>
               </div>
             )}
             <div className="flex justify-between border-t border-zinc-200 pt-1.5 text-xs font-bold text-zinc-900">
@@ -1328,6 +1337,11 @@ export default function SalesHistoryPage() {
           s.taxAmount ? parseFloat(String(s.taxAmount)).toFixed(2) : "0.00",
       },
       {
+        header: t("orders.csvDeliveryFee"),
+        formatter: (s) =>
+          s.isDelivery ? parseFloat(String(s.deliveryFee || "0")).toFixed(2) : "0.00",
+      },
+      {
         header: t("orders.csvTotalRevenue"),
         formatter: (s) => parseFloat(String(s.totalAmount || "0")).toFixed(2),
       },
@@ -1802,9 +1816,16 @@ export default function SalesHistoryPage() {
                           : t("orders.generalSale")}
                       </p>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${statusCls}`}>
-                          {statusText}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${statusCls}`}>
+                            {statusText}
+                          </span>
+                          {sale.isDelivery && (
+                            <span className="inline-flex items-center rounded-md border border-indigo-200/80 bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-indigo-700">
+                              {t("orders.delivery")}
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -1913,9 +1934,16 @@ export default function SalesHistoryPage() {
                           })}
                         </td>
                         <td className="px-5 py-3.5 max-w-xs">
-                          <p className="font-semibold text-zinc-900 truncate">
-                            {sale.customer?.name || t("orders.walkInCustomer")}
-                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="font-semibold text-zinc-900 truncate">
+                              {sale.customer?.name || t("orders.walkInCustomer")}
+                            </p>
+                            {sale.isDelivery && (
+                              <span className="shrink-0 inline-flex items-center rounded border border-indigo-200/80 bg-indigo-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-indigo-700">
+                                {t("orders.delivery")}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[11px] text-zinc-500 truncate mt-0.5">
                             {sale.items && sale.items.length > 0
                               ? sale.items

@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CustomerCombobox } from "@/components/pos/customer-combobox";
 import { useHorizontalWheel } from "@/hooks/use-horizontal-wheel";
 
 import { PosSkeleton } from "@/components/shared/skeletons";
@@ -1545,18 +1546,12 @@ export default function PosPage() {
             </button>
           </div>
 
-          <select
-            value={selectedCustomerId}
-            onChange={(e) => setSelectedCustomerId(e.target.value)}
-            className="h-8 w-full rounded-md border border-zinc-200 bg-white px-2 text-xs text-zinc-900 focus:border-[#5B4FE9] focus:outline-none"
-          >
-            <option value="">{t("pos.walkIn")}</option>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {t("pos.customerDebtOption", { name: c.name, amount: parseFloat(c.debtBalance || "0").toLocaleString() })}
-              </option>
-            ))}
-          </select>
+          <CustomerCombobox
+            customers={customers}
+            selectedCustomerId={selectedCustomerId}
+            onSelect={setSelectedCustomerId}
+            onAddNew={() => setIsAddCustModalOpen(true)}
+          />
 
           {selectedCustomer && (
             <div className="flex items-center justify-between rounded-md bg-white p-2 text-[11px] border border-zinc-200/80">

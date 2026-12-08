@@ -365,6 +365,8 @@ export type Sale = {
   subtotal?: string;
   taxAmount?: string;
   discountAmount?: string;
+  isDelivery?: boolean;
+  deliveryFee?: string;
   totalAmount: string;
   amountPaid?: string | number;
   debtAmount?: string | number;

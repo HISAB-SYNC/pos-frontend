@@ -18,6 +18,8 @@ export type OfflineSale = {
   subtotal: number;
   taxAmount?: number;
   discountAmount?: number;
+  isDelivery?: boolean;
+  deliveryFee?: number;
   totalAmount: number;
   paymentMethod: string;
   bankName?: string;

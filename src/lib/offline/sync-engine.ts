@@ -89,6 +89,8 @@ export async function runOfflineSync(shopId: string): Promise<SyncEngineResult> 
           customerId: s.customerId,
           paymentMethod: s.paymentMethod,
           discountAmount: s.discountAmount,
+          isDelivery: s.isDelivery,
+          deliveryFee: s.deliveryFee,
           bankName: s.bankName,
           paymentReference: s.paymentReference,
           createdAt: s.createdAt,

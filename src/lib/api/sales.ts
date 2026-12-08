@@ -14,6 +14,8 @@ export async function createSale(
     customerId?: string;
     items: Array<{ productId: string; quantity: number; unitPrice?: number; name?: string }>;
     discountAmount?: number;
+    isDelivery?: boolean;
+    deliveryFee?: number;
     taxAmount?: number;
     totalAmount: number;
     amountPaid?: number;
@@ -146,8 +148,10 @@ export async function createSale(
     totalAmount: input.totalAmount.toFixed(2),
     amountPaid: paid.toFixed(2),
     debtAmount: debtPortion.toFixed(2),
-    subtotal: (input.totalAmount + (input.discountAmount || 0) - (input.taxAmount || 0)).toFixed(2),
+    subtotal: (input.totalAmount + (input.discountAmount || 0) - (input.taxAmount || 0) - (input.isDelivery ? (input.deliveryFee || 0) : 0)).toFixed(2),
     discountAmount: input.discountAmount ? input.discountAmount.toFixed(2) : "0.00",
+    isDelivery: Boolean(input.isDelivery),
+    deliveryFee: input.isDelivery && input.deliveryFee ? input.deliveryFee.toFixed(2) : "0.00",
     taxAmount: input.taxAmount ? input.taxAmount.toFixed(2) : "0.00",
     paymentMethod: input.paymentMethod,
     bankName: input.bankName,
@@ -187,6 +191,8 @@ export async function createSale(
         customerId: input.customerId,
         paymentMethod: backendPaymentMethod,
         discountAmount: input.discountAmount || 0,
+        isDelivery: Boolean(input.isDelivery),
+        deliveryFee: input.isDelivery ? (input.deliveryFee || 0) : 0,
         isCredit: debtPortion > 0,
         // Credit sales: what was paid at the till now; the backend books only the rest as debt.
         amountPaid: debtPortion > 0 ? Math.max(0, Math.min(paid, input.totalAmount)) : undefined,
@@ -247,6 +253,8 @@ export async function syncOfflineSalesBatch(
     customerId?: string | null;
     paymentMethod: string;
     discountAmount?: number;
+    isDelivery?: boolean;
+    deliveryFee?: number;
     paymentReference?: string;
     bankName?: string;
     createdAt?: string;
@@ -282,6 +290,8 @@ export async function syncOfflineSalesBatch(
         customerId: s.customerId || undefined,
         paymentMethod: backendPaymentMethod,
         discountAmount: s.discountAmount || 0,
+        isDelivery: Boolean(s.isDelivery),
+        deliveryFee: s.isDelivery ? (s.deliveryFee || 0) : 0,
         bankName: s.bankName || undefined,
         paymentReference: s.paymentReference || undefined,
         createdAt: s.createdAt,

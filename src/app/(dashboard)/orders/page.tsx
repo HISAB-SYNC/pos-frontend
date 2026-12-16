@@ -602,9 +602,18 @@ function SaleReceiptModal({
                     <p className="font-medium text-zinc-800">
                       {item.product?.name || item.name || t("orders.itemN", { n: idx + 1 })}
                     </p>
-                    <p className="font-mono text-[10px] text-zinc-400 tabular-nums">
-                      {item.quantity} ×{" "}
-                      {parseFloat(String(item.unitPrice || "0")).toFixed(2)} {t("shared.etb")}
+                    <p className="font-mono text-[10px] text-zinc-400 tabular-nums flex flex-wrap items-center gap-1.5">
+                      <span>
+                        {item.quantity} ×{" "}
+                        {parseFloat(String(item.unitPrice || "0")).toFixed(2)} {t("shared.etb")}
+                      </span>
+                      {item.originalPrice !== undefined &&
+                        item.originalPrice !== null &&
+                        Math.abs(Number(item.originalPrice) - parseFloat(String(item.unitPrice || "0"))) > 0.01 && (
+                          <span className="rounded bg-amber-100 px-1 py-0.2 text-[9px] font-bold text-amber-900 border border-amber-200">
+                            {Number(item.originalPrice).toFixed(2)} → {parseFloat(String(item.unitPrice || "0")).toFixed(2)}
+                          </span>
+                        )}
                     </p>
                   </div>
                   <span className="font-mono font-semibold text-zinc-900 tabular-nums">

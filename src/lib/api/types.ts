@@ -51,6 +51,7 @@ export type Shop = {
   taxRate?: string;
   currency?: string;
   language?: string;
+  allowPriceOverride?: boolean;
   ownerId?: string;
   createdAt?: string;
 };
@@ -341,6 +342,7 @@ export type SaleItem = {
   name?: string;
   quantity: number;
   unitPrice?: string | number;
+  originalPrice?: string | number | null;
   subtotal?: string | number;
   unit?: string;
   customTotal?: number;
@@ -814,6 +816,7 @@ export type UserProfile = {
     businessType?: string;
     currency?: string;
     taxRate?: string;
+    allowPriceOverride?: boolean;
     isActive: boolean;
   }>;
   shop?: {
@@ -822,6 +825,7 @@ export type UserProfile = {
     address?: string;
     businessType?: string;
     currency?: string;
+    allowPriceOverride?: boolean;
     isActive: boolean;
   } | null;
 };

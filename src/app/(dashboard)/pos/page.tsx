@@ -1068,6 +1068,10 @@ function PriceOverrideModal({
 /* ------------------------------------------------------------------ */
 /* Editable cart quantity: type a number instead of tapping + 50 times */
 /* ------------------------------------------------------------------ */
+function differsFromListPrice(unitPrice: number, product: Product) {
+  return Math.abs(unitPrice - parseFloat(product.price || "0")) > 0.01;
+}
+
 function QuantityInput({ value, onCommit }: { value: number; onCommit: (quantity: number) => void }) {
   const t = useT();
   // While typing, keep the raw text; otherwise show the cart value.
@@ -1310,7 +1314,7 @@ export default function PosPage() {
         }
         return prev.map((item) =>
           item.product.id === product.id
-            ? { ...item, quantity: nextQty, customTotal: undefined, isCustomPrice: false }
+            ? { ...item, quantity: nextQty, customTotal: undefined, isCustomPrice: differsFromListPrice(item.unitPrice, item.product) }
             : item
         );
       }
@@ -1347,7 +1351,8 @@ export default function PosPage() {
             ...item,
             quantity: Math.round(quantity * 1000) / 1000,
             customTotal: customTotal !== undefined && customTotal >= 0 ? customTotal : undefined,
-            isCustomPrice: customTotal !== undefined && customTotal >= 0,
+            isCustomPrice:
+              (customTotal !== undefined && customTotal >= 0) || differsFromListPrice(item.unitPrice, item.product),
           };
         }
         return item;
@@ -1362,12 +1367,11 @@ export default function PosPage() {
     setCart((prev) =>
       prev.map((item) => {
         if (item.product.id !== productId) return item;
-        const catalogPrice = parseFloat(item.product.price || "0");
         return {
           ...item,
           unitPrice: newUnitPrice,
           customTotal: undefined,
-          isCustomPrice: Math.abs(newUnitPrice - catalogPrice) > 0.01,
+          isCustomPrice: differsFromListPrice(newUnitPrice, item.product),
         };
       }),
     );
@@ -1396,7 +1400,7 @@ export default function PosPage() {
               ...item,
               quantity: nextQty,
               customTotal: undefined,
-              isCustomPrice: false,
+              isCustomPrice: differsFromListPrice(item.unitPrice, item.product),
             };
           }
           return item;

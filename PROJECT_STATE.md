@@ -119,6 +119,7 @@ Completed Multi-Debt Selection and "Pay All at Once" settlement across both back
 - Dashboard, reports, product report, sales history and top customers count sales net of returns; an item cannot be returned twice.
 - 27 older partial returns have no item record: totals subtract the refunded money, but per-item figures and cost still count them in full.
 - Not handled: a refund ignores a discount given on the whole sale.
+- The return window shows how much comes off the debt and how much cash to give back (new Amharic/Oromo text needs native review).
 
 ## In progress
 - Frontend design language fully migrated. Palette: `#5B4FE9` (Electric Indigo) + `#0F172A` (Slate-900 fills) + zinc text/surfaces + semantic status tokens.

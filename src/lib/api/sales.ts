@@ -12,7 +12,7 @@ export async function createSale(
   shopId: string,
   input: {
     customerId?: string;
-    items: Array<{ productId: string; quantity: number; unitPrice?: number; name?: string }>;
+    items: Array<{ productId: string; quantity: number; unitPrice?: number; customTotal?: number; name?: string }>;
     discountAmount?: number;
     isDelivery?: boolean;
     deliveryFee?: number;
@@ -167,7 +167,7 @@ export async function createSale(
       productId: it.productId,
       quantity: it.quantity,
       unitPrice: it.unitPrice ? it.unitPrice.toFixed(2) : "0.00",
-      subtotal: ((it.unitPrice || 0) * it.quantity).toFixed(2),
+      subtotal: (it.customTotal ?? (it.unitPrice || 0) * it.quantity).toFixed(2),
       product: {
         id: it.productId,
         name: it.name || "Product",
@@ -198,7 +198,13 @@ export async function createSale(
         amountPaid: debtPortion > 0 ? Math.max(0, Math.min(paid, input.totalAmount)) : undefined,
         bankName: input.bankName || undefined,
         paymentReference: input.paymentReference || undefined,
-        items: input.items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+        // The agreed price and line total; without them the backend charges the list price.
+        items: input.items.map((i) => ({
+          productId: i.productId,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+          customTotal: i.customTotal,
+        })),
       },
     });
   }
@@ -258,7 +264,7 @@ export async function syncOfflineSalesBatch(
     paymentReference?: string;
     bankName?: string;
     createdAt?: string;
-    items: Array<{ productId: string; quantity: number; unitPrice?: number }>;
+    items: Array<{ productId: string; quantity: number; unitPrice?: number; customTotal?: number }>;
   }>
 ): Promise<OfflineSyncResult> {
   if (isMockApiEnabled()) {
@@ -299,6 +305,7 @@ export async function syncOfflineSalesBatch(
           productId: it.productId,
           quantity: it.quantity,
           unitPrice: it.unitPrice,
+          customTotal: it.customTotal,
         })),
       };
     }),

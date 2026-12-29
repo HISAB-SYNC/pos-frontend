@@ -10,6 +10,7 @@ import {
   removeSyncedSales,
 } from "./offline-storage";
 import type { OfflineSyncResult } from "./types";
+import { calculateLineTotal } from "@/lib/utils/units";
 
 let isSyncing = false;
 
@@ -98,6 +99,7 @@ export async function runOfflineSync(shopId: string): Promise<SyncEngineResult> 
             productId: it.productId,
             quantity: it.quantity,
             unitPrice: it.unitPrice,
+            customTotal: calculateLineTotal(it.quantity, it.unitPrice, it.customTotal),
           })),
         }))
       );

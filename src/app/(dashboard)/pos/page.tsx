@@ -610,10 +610,12 @@ function SaleReceiptModal({
 /* ------------------------------------------------------------------ */
 function MeasureItemModal({
   item,
+  canAdjustPrice,
   onClose,
   onSave,
 }: {
   item: CartItem;
+  canAdjustPrice: boolean;
   onClose: () => void;
   onSave: (quantity: number, customTotal?: number) => void;
 }) {
@@ -815,6 +817,7 @@ function MeasureItemModal({
           )}
 
           {/* Custom Price / Bargain Override Section */}
+          {canAdjustPrice && (
           <div className="rounded-md border border-zinc-200/80 bg-zinc-50/70 p-3 space-y-2">
             <div className="flex items-center justify-between">
               <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-zinc-800">
@@ -862,6 +865,7 @@ function MeasureItemModal({
               </div>
             )}
           </div>
+          )}
 
           {/* Summary Box */}
           <div className="flex items-center justify-between rounded-md border border-zinc-200 bg-zinc-100/60 px-3 py-2 text-xs">
@@ -1583,6 +1587,7 @@ export default function PosPage() {
             productId: it.product.id,
             quantity: it.quantity,
             unitPrice: effectiveUnitPrice,
+            customTotal: lineTotal,
             name: it.product.name,
           };
         }),
@@ -2494,6 +2499,7 @@ export default function PosPage() {
       {measuringItem && (
         <MeasureItemModal
           item={measuringItem}
+          canAdjustPrice={canAdjustPrice}
           onClose={() => setMeasuringItem(null)}
           onSave={(qty, customTotal) => {
             updateCartItem(measuringItem.product.id, qty, customTotal);

@@ -29,7 +29,7 @@ import { useFormat } from "@/lib/i18n/use-format";
 import { useT } from "@/lib/i18n/use-t";
 
 import { ListSkeleton } from "@/components/shared/skeletons";
-import { getSales, processSaleReturn } from "@/lib/api/app-data";
+import { getOwedOnSale, getSales, processSaleReturn } from "@/lib/api/app-data";
 import type { Sale } from "@/lib/api/types";
 import {
   useOfflineStatus,
@@ -238,6 +238,28 @@ function SaleReturnModal({
   const totalReturnQty = useMemo(() => {
     return returnItems.reduce((sum, item) => sum + item.returnQty, 0);
   }, [returnItems]);
+
+  // A return comes off what the customer still owes first; only the rest is cash.
+  // A sale paid in full at the till cannot have a debt.
+  const paidAtTill =
+    sale.amountPaid !== undefined && sale.amountPaid !== null && Number(sale.amountPaid) >= Number(sale.totalAmount);
+  const [owed, setOwed] = useState<number | null>(paidAtTill ? 0 : null);
+  const [owedFailed, setOwedFailed] = useState(false);
+
+  useEffect(() => {
+    if (paidAtTill) return;
+    let cancelled = false;
+    getOwedOnSale(shopId, sale.id)
+      .then((value) => !cancelled && setOwed(value))
+      .catch(() => !cancelled && setOwedFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [paidAtTill, shopId, sale.id]);
+
+  const refundRounded = Math.round(totalRefundAmount * 100) / 100;
+  const offDebt = Math.min(owed ?? 0, refundRounded);
+  const cashBack = Math.max(0, refundRounded - offDebt);
 
   function updateItemQty(productId: string, qty: number) {
     setReturnItems((prev) =>
@@ -481,6 +503,30 @@ function SaleReturnModal({
             </span>
           </div>
 
+          {/* Debt and cash split */}
+          {owed === null ? (
+            <p role="status" className={`text-xs ${owedFailed ? "text-rose-700" : "text-zinc-500"}`}>
+              {owedFailed ? t("orders.debtCheckFailed") : t("orders.checkingDebt")}
+            </p>
+          ) : (
+            owed > 0 && (
+              <dl className="rounded-md border border-amber-200 bg-amber-50/80 p-3.5 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between text-amber-900">
+                  <dt>{t("orders.takenOffDebt")}</dt>
+                  <dd className="font-mono tabular-nums">
+                    {offDebt.toFixed(2)} {t("shared.etb")}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between font-bold text-zinc-900">
+                  <dt>{t("orders.cashToGiveBack")}</dt>
+                  <dd className="font-mono text-base tabular-nums">
+                    {cashBack.toFixed(2)} {t("shared.etb")}
+                  </dd>
+                </div>
+              </dl>
+            )
+          )}
+
           {/* Actions */}
           <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
             <button
@@ -493,7 +539,7 @@ function SaleReturnModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || totalReturnQty === 0}
+              disabled={isSubmitting || totalReturnQty === 0 || owed === null}
               className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-slate-800 active:scale-95 transition-all disabled:opacity-50"
             >
               <RotateCcw className="size-3.5 text-indigo-400" />

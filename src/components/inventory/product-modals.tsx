@@ -111,7 +111,7 @@ export function AddProductModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.name.trim() || !form.salingPrice) return;
+    if (!form.name.trim() || !form.salingPrice || !(addBuyNum > 0)) return;
     if (priceGuard.blocked) return;
     setErrorMsg("");
 
@@ -396,12 +396,14 @@ export function AddProductModal({
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block font-medium text-zinc-500">
-                {t("inventory.costPrice")} <span className="text-[10px] text-zinc-400 font-normal">({t("shared.optional")})</span>
+                {t("inventory.costPrice")} *
               </label>
               <input
                 name="buyingPrice"
                 type="number"
                 step="0.01"
+                min="0.01"
+                required
                 value={form.buyingPrice}
                 onChange={handleChange}
                 placeholder="0.00"
@@ -575,7 +577,7 @@ export function EditProductModal({
         sku: form.sku.trim() || `SKU-${Date.now().toString().slice(-6)}`,
         categoryId: form.categoryId || undefined,
         price: sellingNum,
-        buyingPrice: buyingNum > 0 ? buyingNum : undefined,
+        buyingPrice: buyingNum,
         lowStockThreshold: parseInt(form.lowStockThreshold, 10) || 5,
         expiryDate: form.expiryDate ? new Date(form.expiryDate).toISOString() : null,
       });
@@ -633,11 +635,12 @@ export function EditProductModal({
               />
             </div>
             <div>
-              <label className="mb-1 block font-semibold text-zinc-700">{t("inventory.buyingCostPrice")}</label>
+              <label className="mb-1 block font-semibold text-zinc-700">{t("inventory.buyingCostPrice")} *</label>
               <input
                 type="number"
                 step="0.01"
-                min="0"
+                min="0.01"
+                required
                 value={form.buyingPrice}
                 onChange={(e) => setForm({ ...form, buyingPrice: e.target.value })}
                 placeholder="0.00"

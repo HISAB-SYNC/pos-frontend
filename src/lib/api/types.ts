@@ -341,6 +341,7 @@ export type SaleItem = {
   productId: string;
   name?: string;
   quantity: number;
+  returnedQuantity?: number;
   unitPrice?: string | number;
   originalPrice?: string | number | null;
   subtotal?: string | number;
@@ -370,6 +371,7 @@ export type Sale = {
   isDelivery?: boolean;
   deliveryFee?: string;
   totalAmount: string;
+  refundedAmount?: string | number;
   amountPaid?: string | number;
   debtAmount?: string | number;
   paymentMethod: "CASH" | "BANK" | "TELEBIRR" | string;

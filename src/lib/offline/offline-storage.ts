@@ -372,7 +372,7 @@ export function offlineSaleToSale(off: OfflineSale): Sale {
       name: it.name || "Product",
       quantity: it.quantity,
       unitPrice: it.unitPrice,
-      subtotal: (it.unitPrice * it.quantity).toFixed(2),
+      subtotal: (it.customTotal ?? it.unitPrice * it.quantity).toFixed(2),
     })),
     customer: off.customerName
       ? {

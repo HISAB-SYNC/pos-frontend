@@ -188,8 +188,8 @@ export async function getShopAnalytics(
       const rawSelling =
         tp.sellingPrice ??
         tp.price ??
-        (matched?.price ? parseFloat(matched.price) : undefined) ??
-        (tp.totalQuantitySold ? tp.totalRevenue / tp.totalQuantitySold : undefined);
+        (tp.totalQuantitySold ? tp.totalRevenue / tp.totalQuantitySold : undefined) ??
+        (matched?.price ? parseFloat(matched.price) : undefined);
       const sPrice =
         rawSelling !== undefined && rawSelling !== null && !isNaN(Number(rawSelling))
           ? Number(rawSelling)

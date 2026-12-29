@@ -109,6 +109,18 @@ Completed Multi-Debt Selection and "Pay All at Once" settlement across both back
 
 - **POS price button and deal badge (branch `fix/price-button-and-deal-badge`, not pushed)**: the cart unit price is now an outlined "Change" button; the deal badge stays when quantity changes. Flexible pricing itself is merged (frontend PR #25; `pos-backend` PR #1). Cost price is now required (product forms here, `pos-backend` branch `feat/require-cost-price`, not pushed). Open: older products without a cost price still have no floor; POS cannot warn cashiers below cost before checkout because the API hides cost from them.
 
+## Changed POS price not saved: fixed (branch `fix/sale-price-not-saved`, not pushed)
+- POS now sends `unitPrice` and the line total (`customTotal`), online and on offline sync. Reports and the receipt in sales history use sold amounts.
+- Tested end to end on a temporary database: raise, lower, custom total, credit, offline sync, return.
+- Sales saved before the fix hold the list price; correct from receipts or notes if any.
+
+**Partial returns: fixed, not pushed** (`pos-backend` branch `fix/return-totals` + this branch).
+- New column `SaleItem.returnedQuantity` (migration `20261229120000`); the database must get it when the backend deploys.
+- Dashboard, reports, product report, sales history and top customers count sales net of returns; an item cannot be returned twice.
+- 27 older partial returns have no item record: totals subtract the refunded money, but per-item figures and cost still count them in full.
+- Not handled: a refund ignores a discount given on the whole sale.
+- The return window shows how much comes off the debt and how much cash to give back (new Amharic/Oromo text needs native review).
+
 ## In progress
 - Frontend design language fully migrated. Palette: `#5B4FE9` (Electric Indigo) + `#0F172A` (Slate-900 fills) + zinc text/surfaces + semantic status tokens.
 

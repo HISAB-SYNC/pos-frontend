@@ -29,7 +29,7 @@ import { useFormat } from "@/lib/i18n/use-format";
 import { useT } from "@/lib/i18n/use-t";
 
 import { ListSkeleton } from "@/components/shared/skeletons";
-import { getSales, processSaleReturn } from "@/lib/api/app-data";
+import { getOwedOnSale, getSales, processSaleReturn } from "@/lib/api/app-data";
 import type { Sale } from "@/lib/api/types";
 import {
   useOfflineStatus,
@@ -39,6 +39,7 @@ import {
   offlineSaleToSale,
 } from "@/lib/offline";
 import { MOCK_IDS } from "@/lib/mock/data";
+import { netQuantity, netSaleTotal, paidUnitPrice } from "@/lib/utils/sale-net";
 import { exportToCsv } from "@/lib/utils/export";
 import { useAuthStore } from "@/stores/auth-store";
 import { useShopStore } from "@/stores/shop-store";
@@ -74,7 +75,7 @@ function computeSaleFinancials(sale: Sale) {
     return { revenue: 0, cogs: 0, netProfit: 0, marginPct: 0, hasCostData: false };
   }
 
-  const revenue = parseFloat(String(sale.totalAmount || "0")) || 0;
+  const revenue = netSaleTotal(sale);
   let cogs = 0;
   let hasCostData = false;
 
@@ -90,7 +91,7 @@ function computeSaleFinancials(sale: Sale) {
           ? parseFloat(String(rawCost))
           : undefined;
       if (bp !== undefined && !isNaN(bp)) {
-        cogs += it.quantity * bp;
+        cogs += netQuantity(it) * bp;
         hasCostData = true;
       }
     }
@@ -210,14 +211,16 @@ function SaleReturnModal({
       reason: string;
     }>
   >(() => {
-    return (sale.items || []).map((it) => ({
-      productId: it.productId,
-      name: it.product?.name || it.name || t("orders.item"),
-      soldQty: it.quantity,
-      unitPrice: parseFloat(String(it.unitPrice || "0")),
-      returnQty: 0,
-      reason: "Defective / Damaged",
-    }));
+    return (sale.items || [])
+      .filter((it) => netQuantity(it) > 0)
+      .map((it) => ({
+        productId: it.productId,
+        name: it.product?.name || it.name || t("orders.item"),
+        soldQty: netQuantity(it),
+        unitPrice: paidUnitPrice(it),
+        returnQty: 0,
+        reason: "Defective / Damaged",
+      }));
   });
 
   const [refundMethod, setRefundMethod] = useState<string>("CASH");
@@ -235,6 +238,28 @@ function SaleReturnModal({
   const totalReturnQty = useMemo(() => {
     return returnItems.reduce((sum, item) => sum + item.returnQty, 0);
   }, [returnItems]);
+
+  // A return comes off what the customer still owes first; only the rest is cash.
+  // A sale paid in full at the till cannot have a debt.
+  const paidAtTill =
+    sale.amountPaid !== undefined && sale.amountPaid !== null && Number(sale.amountPaid) >= Number(sale.totalAmount);
+  const [owed, setOwed] = useState<number | null>(paidAtTill ? 0 : null);
+  const [owedFailed, setOwedFailed] = useState(false);
+
+  useEffect(() => {
+    if (paidAtTill) return;
+    let cancelled = false;
+    getOwedOnSale(shopId, sale.id)
+      .then((value) => !cancelled && setOwed(value))
+      .catch(() => !cancelled && setOwedFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [paidAtTill, shopId, sale.id]);
+
+  const refundRounded = Math.round(totalRefundAmount * 100) / 100;
+  const offDebt = Math.min(owed ?? 0, refundRounded);
+  const cashBack = Math.max(0, refundRounded - offDebt);
 
   function updateItemQty(productId: string, qty: number) {
     setReturnItems((prev) =>
@@ -286,9 +311,7 @@ function SaleReturnModal({
         (it) => it.returnQty === it.soldQty,
       );
       const backendSale =
-        res && typeof res === "object" && "data" in res && (res as any).data?.sale
-          ? (res as any).data.sale
-          : null;
+        (res as any)?.sale ?? (res as any)?.data?.sale ?? null;
       const resolvedStatus =
         backendSale?.status || (isAllReturned ? "RETURNED" : "PARTIAL_RETURN");
 
@@ -480,6 +503,30 @@ function SaleReturnModal({
             </span>
           </div>
 
+          {/* Debt and cash split */}
+          {owed === null ? (
+            <p role="status" className={`text-xs ${owedFailed ? "text-rose-700" : "text-zinc-500"}`}>
+              {owedFailed ? t("orders.debtCheckFailed") : t("orders.checkingDebt")}
+            </p>
+          ) : (
+            owed > 0 && (
+              <dl className="rounded-md border border-amber-200 bg-amber-50/80 p-3.5 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between text-amber-900">
+                  <dt>{t("orders.takenOffDebt")}</dt>
+                  <dd className="font-mono tabular-nums">
+                    {offDebt.toFixed(2)} {t("shared.etb")}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between font-bold text-zinc-900">
+                  <dt>{t("orders.cashToGiveBack")}</dt>
+                  <dd className="font-mono text-base tabular-nums">
+                    {cashBack.toFixed(2)} {t("shared.etb")}
+                  </dd>
+                </div>
+              </dl>
+            )
+          )}
+
           {/* Actions */}
           <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
             <button
@@ -492,7 +539,7 @@ function SaleReturnModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || totalReturnQty === 0}
+              disabled={isSubmitting || totalReturnQty === 0 || owed === null}
               className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-slate-800 active:scale-95 transition-all disabled:opacity-50"
             >
               <RotateCcw className="size-3.5 text-indigo-400" />
@@ -617,9 +664,8 @@ function SaleReceiptModal({
                     </p>
                   </div>
                   <span className="font-mono font-semibold text-zinc-900 tabular-nums">
-                    {(
-                      item.quantity *
-                      (parseFloat(String(item.unitPrice || "0")) || 0)
+                    {Number(
+                      item.subtotal ?? item.quantity * (parseFloat(String(item.unitPrice || "0")) || 0),
                     ).toFixed(2)}{" "} {t("shared.etb")}</span>
                 </div>
               ))
@@ -793,7 +839,7 @@ function FinancialAuditReportModal({
   const activeSales = sales.filter((s) => isSaleActive(s.status));
 
   const totalRevenue = activeSales.reduce(
-    (sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0),
+    (sum, s) => sum + netSaleTotal(s),
     0,
   );
 
@@ -808,21 +854,21 @@ function FinancialAuditReportModal({
   // Tender Breakdown
   const cashTotal = activeSales
     .filter((s) => (s.paymentMethod || "").toUpperCase() === "CASH")
-    .reduce((sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0), 0);
+    .reduce((sum, s) => sum + netSaleTotal(s), 0);
 
   const bankTotal = activeSales
     .filter((s) => {
       const m = (s.paymentMethod || "").toUpperCase();
       return m === "BANK" || m === "CARD" || m === "BANK_TRANSFER";
     })
-    .reduce((sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0), 0);
+    .reduce((sum, s) => sum + netSaleTotal(s), 0);
 
   const telebirrTotal = activeSales
     .filter((s) => {
       const m = (s.paymentMethod || "").toUpperCase();
       return m === "TELEBIRR" || m === "MOBILE";
     })
-    .reduce((sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0), 0);
+    .reduce((sum, s) => sum + netSaleTotal(s), 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-[2px]">
@@ -1229,7 +1275,7 @@ export default function SalesHistoryPage() {
   const totalRevenue = useMemo(
     () =>
       activeFilteredSales.reduce(
-        (sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0),
+        (sum, s) => sum + netSaleTotal(s),
         0,
       ),
     [activeFilteredSales],
@@ -1260,7 +1306,7 @@ export default function SalesHistoryPage() {
   const todayRevenue = useMemo(
     () =>
       todaySalesList.reduce(
-        (sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0),
+        (sum, s) => sum + netSaleTotal(s),
         0,
       ),
     [todaySalesList],

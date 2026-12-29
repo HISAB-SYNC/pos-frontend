@@ -86,6 +86,24 @@ export function normalizeDebt(d: Debt): Debt {
   };
 }
 
+/**
+ * What the customer still owes on one sale. Errors are thrown rather than
+ * replaced with cached data: the return window decides cash handed back from it.
+ */
+export async function getOwedOnSale(shopId: string, saleId: string): Promise<number> {
+  const debts = isMockApiEnabled()
+    ? getMockStore().debts
+    : await apiRequest<Debt[]>(API_ENDPOINTS.shops.debts(shopId));
+  return debts
+    .filter((d) => d.saleId === saleId && d.status?.toUpperCase() !== "PAID")
+    .reduce((sum, d) => {
+      const paid = d.payments?.length
+        ? d.payments.reduce((total, p) => total + Number(p.amount || 0), 0)
+        : Number(d.paidAmount || 0);
+      return sum + Math.max(0, Number(d.amount || 0) - paid);
+    }, 0);
+}
+
 export async function getDebts(shopId: string, params?: { status?: string; customerId?: string; search?: string }) {
   const store = getMockStore();
 

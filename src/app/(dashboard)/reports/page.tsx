@@ -100,6 +100,9 @@ function SalesReport() {
       if (rawItemSelling !== undefined && rawItemSelling !== null && !isNaN(Number(rawItemSelling))) {
         return Number(rawItemSelling);
       }
+      if (item.totalQuantitySold > 0 && item.totalRevenue > 0) {
+        return parseFloat((item.totalRevenue / item.totalQuantitySold).toFixed(2));
+      }
       const matched = productsCatalog.find(
         (p) =>
           p.id === item.productId ||
@@ -108,9 +111,6 @@ function SalesReport() {
       );
       if (matched?.price && !isNaN(parseFloat(matched.price))) {
         return parseFloat(matched.price);
-      }
-      if (item.totalQuantitySold > 0 && item.totalRevenue > 0) {
-        return parseFloat((item.totalRevenue / item.totalQuantitySold).toFixed(2));
       }
       return 0;
     },

@@ -617,9 +617,8 @@ function SaleReceiptModal({
                     </p>
                   </div>
                   <span className="font-mono font-semibold text-zinc-900 tabular-nums">
-                    {(
-                      item.quantity *
-                      (parseFloat(String(item.unitPrice || "0")) || 0)
+                    {Number(
+                      item.subtotal ?? item.quantity * (parseFloat(String(item.unitPrice || "0")) || 0),
                     ).toFixed(2)}{" "} {t("shared.etb")}</span>
                 </div>
               ))

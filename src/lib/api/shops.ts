@@ -15,6 +15,22 @@ import type {
   Supplier,
 } from "./types";
 
+const FLEXIBLE_PRICE_KEYWORDS = [
+  "hardware",
+  "construction",
+  "building",
+  "tools",
+  "wholesale",
+  "distribution",
+  "merkato",
+];
+
+export function getDefaultPriceOverride(businessType?: string | null): boolean {
+  if (!businessType) return false;
+  const normalized = businessType.toLowerCase();
+  return FLEXIBLE_PRICE_KEYWORDS.some((kw) => normalized.includes(kw));
+}
+
 export async function getOwnerShops() {
   if (isMockApiEnabled()) {
     return mockShops.mockGetOwnerShops();
@@ -29,6 +45,7 @@ export async function createShop(input: {
   address: string;
   currency: string;
   language: string;
+  allowPriceOverride?: boolean;
 }) {
   if (isMockApiEnabled()) {
     return mockShops.mockCreateShop(input);
@@ -48,6 +65,7 @@ export async function updateShop(
     address: string;
     currency: string;
     language: string;
+    allowPriceOverride: boolean;
   }>,
 ) {
   if (isMockApiEnabled()) {

@@ -15,7 +15,7 @@ import {
 
 import { LanguageSwitch } from "@/components/layout/language-switch";
 import { useT } from "@/lib/i18n/use-t";
-import { createShop } from "@/lib/api/shops";
+import { createShop, getDefaultPriceOverride } from "@/lib/api/shops";
 import type { ApiError } from "@/lib/api/types";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { useAuthStore } from "@/stores/auth-store";
@@ -93,6 +93,7 @@ export default function OnboardingPage() {
         address: address.trim(),
         currency,
         language,
+        allowPriceOverride: getDefaultPriceOverride(businessType),
       });
 
       // Update active shop in store
@@ -173,6 +174,11 @@ export default function OnboardingPage() {
                   </option>
                 ))}
               </select>
+              <p className="mt-1.5 text-xs text-[#64748b]">
+                {getDefaultPriceOverride(businessType)
+                  ? t("settings.onbFlexPricingHint")
+                  : t("settings.onbFixedPricingHint")}
+              </p>
             </div>
 
             {/* Store Address / Location */}

@@ -10,6 +10,7 @@ import {
   HandCoins,
   Landmark,
   Minus,
+  Pencil,
   Plus,
   Printer,
   Receipt,
@@ -29,12 +30,13 @@ import { CustomerCombobox } from "@/components/pos/customer-combobox";
 import { useHorizontalWheel } from "@/hooks/use-horizontal-wheel";
 
 import { PosSkeleton } from "@/components/shared/skeletons";
-import { createCustomer, createSale, getCustomers, saveCreditSaleItems } from "@/lib/api/app-data";
-import { getProducts } from "@/lib/api/shops";
+import { createCustomer, createSale, getCustomers, getUserProfile, saveCreditSaleItems } from "@/lib/api/app-data";
+import { getDefaultPriceOverride, getProducts, updateProduct } from "@/lib/api/shops";
 import type { Customer, Product, Sale } from "@/lib/api/types";
 import { MOCK_IDS } from "@/lib/mock/data";
 import { useFormat } from "@/lib/i18n/use-format";
 import { useT } from "@/lib/i18n/use-t";
+import { useAuthStore } from "@/stores/auth-store";
 import { useShopStore } from "@/stores/shop-store";
 import { cacheProducts, getCachedProducts, queueOfflineSale, useOfflineStatus, type OfflineSale } from "@/lib/offline";
 import {
@@ -901,6 +903,166 @@ function MeasureItemModal({
 }
 
 /* ------------------------------------------------------------------ */
+/* Modal: Adjust Item Price (Bargaining / Fluctuating Price)          */
+/* ------------------------------------------------------------------ */
+function PriceOverrideModal({
+  item,
+  isOwnerOrAdmin,
+  onClose,
+  onSave,
+}: {
+  item: CartItem;
+  isOwnerOrAdmin: boolean;
+  onClose: () => void;
+  onSave: (newUnitPrice: number, alsoUpdateDefault: boolean) => Promise<void> | void;
+}) {
+  const t = useT();
+  const catalogPrice = parseFloat(item.product.price || "0");
+  const costPrice = parseFloat(String(item.product.buyingPrice || "0"));
+  const currentEffectivePrice =
+    item.customTotal !== undefined && item.quantity > 0
+      ? Math.round((item.customTotal / item.quantity) * 100) / 100
+      : item.unitPrice;
+
+  const [priceInput, setPriceInput] = useState(String(currentEffectivePrice));
+  const [alsoUpdateDefault, setAlsoUpdateDefault] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const parsedPrice = parseFloat(priceInput);
+  const isValidPrice = !isNaN(parsedPrice) && parsedPrice >= 0;
+  const isBelowCost = isValidPrice && costPrice > 0 && parsedPrice < costPrice;
+  const isBlockedForCashier = !isOwnerOrAdmin && isBelowCost;
+  const lineTotalPreview = isValidPrice ? Math.round(parsedPrice * item.quantity * 100) / 100 : 0;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isValidPrice || isBlockedForCashier) return;
+    setIsSaving(true);
+    try {
+      await onSave(parsedPrice, isOwnerOrAdmin && alsoUpdateDefault);
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-sm rounded-xl border border-zinc-200/80 bg-white shadow-xl animate-in fade-in zoom-in-95 duration-150 overflow-hidden">
+        <div className="flex items-center justify-between border-b border-zinc-200/80 bg-zinc-50/70 px-4 py-3">
+          <div>
+            <h3 className="text-sm font-bold text-zinc-900">{t("pos.adjustPriceTitle")}</h3>
+            <p className="text-[11px] text-zinc-500 truncate max-w-[260px]">{item.product.name}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md p-1 text-zinc-400 hover:bg-zinc-200/60 hover:text-zinc-700"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-4 space-y-3.5">
+          <div className="flex items-center justify-between rounded-md border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-xs">
+            <span className="text-zinc-500">{t("pos.catalogPriceLabel")}</span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono font-semibold text-zinc-900">
+                {t("pos.money", { amount: catalogPrice.toLocaleString() })}
+              </span>
+              {isValidPrice && Math.abs(parsedPrice - catalogPrice) > 0.01 && (
+                <button
+                  type="button"
+                  onClick={() => setPriceInput(String(catalogPrice))}
+                  className="text-[11px] font-semibold text-[#5B4FE9] hover:underline"
+                >
+                  {t("pos.resetPrice")}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {isOwnerOrAdmin && costPrice > 0 && (
+            <div className="flex items-center justify-between px-1 text-[11px] text-zinc-500">
+              <span>{t("pos.costPriceLabel")}</span>
+              <span className="font-mono font-medium text-zinc-700">
+                {t("pos.money", { amount: costPrice.toLocaleString() })}
+              </span>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-zinc-800">
+              {t("pos.agreedUnitPrice", { unit: item.product.unit || "pcs" })}
+            </label>
+            <input
+              type="number"
+              step="any"
+              min="0"
+              autoFocus
+              value={priceInput}
+              onChange={(e) => setPriceInput(e.target.value)}
+              className="h-9 w-full rounded-md border border-zinc-200 bg-white px-3 font-mono text-sm font-bold text-zinc-900 focus:border-[#5B4FE9] focus:outline-none focus:ring-1 focus:ring-[#5B4FE9]"
+            />
+          </div>
+
+          {isBlockedForCashier && (
+            <div className="flex items-center gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              <AlertCircle className="size-4 shrink-0 text-rose-600" />
+              <span>{t("pos.belowCostBlocked", { cost: costPrice.toLocaleString() })}</span>
+            </div>
+          )}
+
+          {isOwnerOrAdmin && isBelowCost && (
+            <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <AlertCircle className="size-4 shrink-0 text-amber-600" />
+              <span>{t("pos.belowCostWarning")}</span>
+            </div>
+          )}
+
+          {isOwnerOrAdmin && (
+            <label className="flex items-center gap-2 rounded-md border border-zinc-200/80 bg-zinc-50/70 px-3 py-2 text-xs text-zinc-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alsoUpdateDefault}
+                onChange={(e) => setAlsoUpdateDefault(e.target.checked)}
+                className="rounded border-zinc-300 text-[#5B4FE9] focus:ring-[#5B4FE9]"
+              />
+              <span>{t("pos.alsoUpdateDefaultPrice")}</span>
+            </label>
+          )}
+
+          <div className="flex items-center justify-between border-t border-zinc-100 pt-2 text-xs">
+            <span className="text-zinc-500">
+              {t("pos.lineTotalPreview", { qty: formatQuantity(item.quantity, item.product.unit) })}
+            </span>
+            <span className="font-mono text-sm font-bold text-zinc-950">
+              {t("pos.money", { amount: lineTotalPreview.toLocaleString() })}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-8.5 rounded-md border border-zinc-200 px-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+            >
+              {t("pos.cancelPriceEdit")}
+            </button>
+            <button
+              type="submit"
+              disabled={!isValidPrice || isBlockedForCashier || isSaving}
+              className="h-8.5 rounded-md bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {isSaving ? t("pos.savingPrice") : t("pos.applyPrice")}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Main POS Page Component                                            */
 /* ------------------------------------------------------------------ */
 /* ------------------------------------------------------------------ */
@@ -947,7 +1109,10 @@ function QuantityInput({ value, onCommit }: { value: number; onCommit: (quantity
 
 export default function PosPage() {
   const t = useT();
+  const authUser = useAuthStore((state) => state.user);
+  const isOwnerOrAdmin = authUser?.role === "OWNER" || authUser?.role === "ADMIN";
   const activeShopId = useShopStore((state) => state.activeShopId) || MOCK_IDS.shop;
+  const [shopAllowPriceOverride, setShopAllowPriceOverride] = useState(false);
   const [syncToastMessage, setSyncToastMessage] = useState<string | null>(null);
   const {
     isOnline,
@@ -993,6 +1158,7 @@ export default function PosPage() {
 
   // Modals
   const [measuringItem, setMeasuringItem] = useState<CartItem | null>(null);
+  const [priceEditItem, setPriceEditItem] = useState<CartItem | null>(null);
   const [isAddCustModalOpen, setIsAddCustModalOpen] = useState(false);
   const [isConfirmOrderModalOpen, setIsConfirmOrderModalOpen] = useState(false);
   const [completedSale, setCompletedSale] = useState<Sale | null>(null);
@@ -1021,16 +1187,30 @@ export default function PosPage() {
         return;
       }
 
-      const [prodList, custList] = await Promise.all([
+      const [prodList, custList, profileData] = await Promise.all([
         getProducts(activeShopId),
         // Selling works without the customer list; credit sales just can't pick a customer.
         getCustomers(activeShopId).catch((err) => {
           console.warn("Could not load customers for POS:", err);
           return [];
         }),
+        getUserProfile().catch(() => null),
       ]);
       setProducts(prodList);
       setCustomers(custList);
+
+      if (profileData) {
+        const activeShop =
+          profileData.ownedShops?.find((s) => s.id === activeShopId) ||
+          (profileData.shop?.id === activeShopId ? profileData.shop : profileData.shop);
+        if (activeShop) {
+          setShopAllowPriceOverride(
+            activeShop.allowPriceOverride !== undefined
+              ? Boolean(activeShop.allowPriceOverride)
+              : getDefaultPriceOverride(activeShop.businessType),
+          );
+        }
+      }
 
       if (prodList && prodList.length > 0) {
         cacheProducts(activeShopId, prodList).catch(() => {});
@@ -1172,6 +1352,24 @@ export default function PosPage() {
         }
         return item;
       })
+    );
+  }
+
+  const canAdjustPrice = isOwnerOrAdmin || shopAllowPriceOverride;
+
+  function updateCartItemPrice(productId: string, newUnitPrice: number) {
+    setValidationError("");
+    setCart((prev) =>
+      prev.map((item) => {
+        if (item.product.id !== productId) return item;
+        const catalogPrice = parseFloat(item.product.price || "0");
+        return {
+          ...item,
+          unitPrice: newUnitPrice,
+          customTotal: undefined,
+          isCustomPrice: Math.abs(newUnitPrice - catalogPrice) > 0.01,
+        };
+      }),
     );
   }
 
@@ -1588,9 +1786,23 @@ export default function PosPage() {
                         {item.product.name}
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-500 mt-0.5">
-                        <span className="font-mono">
-                          {t("pos.priceUnit", { price: item.unitPrice.toLocaleString(), unit: item.product.unit || "pcs" })}
-                        </span>
+                        {canAdjustPrice ? (
+                          <button
+                            type="button"
+                            onClick={() => setPriceEditItem(item)}
+                            className="inline-flex items-center gap-1 rounded px-1 py-0.5 font-mono hover:bg-indigo-50 hover:text-[#5B4FE9] transition-colors"
+                            title={t("pos.adjustPriceTip")}
+                          >
+                            <span>
+                              {t("pos.priceUnit", { price: item.unitPrice.toLocaleString(), unit: item.product.unit || "pcs" })}
+                            </span>
+                            <Pencil className="size-2.5" />
+                          </button>
+                        ) : (
+                          <span className="font-mono">
+                            {t("pos.priceUnit", { price: item.unitPrice.toLocaleString(), unit: item.product.unit || "pcs" })}
+                          </span>
+                        )}
                         {item.isCustomPrice && (
                           <span className="rounded bg-amber-100 px-1 py-0.2 text-[9px] font-bold text-amber-900 border border-amber-200">
                             {t("pos.dealOverride")}
@@ -2279,6 +2491,26 @@ export default function PosPage() {
           onSave={(qty, customTotal) => {
             updateCartItem(measuringItem.product.id, qty, customTotal);
             setMeasuringItem(null);
+          }}
+        />
+      )}
+
+      {priceEditItem && (
+        <PriceOverrideModal
+          item={priceEditItem}
+          isOwnerOrAdmin={isOwnerOrAdmin}
+          onClose={() => setPriceEditItem(null)}
+          onSave={async (newUnitPrice, alsoUpdateDefault) => {
+            if (alsoUpdateDefault && isOwnerOrAdmin) {
+              await updateProduct(activeShopId, priceEditItem.product.id, { price: newUnitPrice });
+              setProducts((prev) =>
+                prev.map((p) =>
+                  p.id === priceEditItem.product.id ? { ...p, price: String(newUnitPrice) } : p,
+                ),
+              );
+            }
+            updateCartItemPrice(priceEditItem.product.id, newUnitPrice);
+            setPriceEditItem(null);
           }}
         />
       )}

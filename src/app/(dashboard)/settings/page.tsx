@@ -17,7 +17,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 
 import { getUserProfile, updateUserProfile } from "@/lib/api/app-data";
-import { updateShop } from "@/lib/api/shops";
+import { getDefaultPriceOverride, updateShop } from "@/lib/api/shops";
 import { useFormat } from "@/lib/i18n/use-format";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { useT } from "@/lib/i18n/use-t";
@@ -32,6 +32,7 @@ const BUSINESS_TYPES: Array<{ value: string; labelKey: MessageKey }> = [
   { value: "electronics", labelKey: "settings.bt.electronics" },
   { value: "pharmacy", labelKey: "settings.bt.pharmacy" },
   { value: "cafe", labelKey: "settings.bt.cafe" },
+  { value: "hardware", labelKey: "settings.bt.hardware" },
   { value: "wholesale", labelKey: "settings.bt.wholesale" },
   { value: "other", labelKey: "settings.bt.other" },
 ];
@@ -69,6 +70,7 @@ export default function SettingsPage() {
   const [shopAddress, setShopAddress] = useState("");
   const [currency, setCurrency] = useState("ETB");
   const [language, setLanguage] = useState("en");
+  const [allowPriceOverride, setAllowPriceOverride] = useState(false);
   const [isSavingShop, setIsSavingShop] = useState(false);
 
   // Feedback states
@@ -83,12 +85,18 @@ export default function SettingsPage() {
       address?: string;
       currency?: string;
       language?: string;
+      allowPriceOverride?: boolean;
     }) => {
       setShopName(shop.name || "");
       setShopBusinessType(shop.businessType || "retail");
       setShopAddress(shop.address || "");
       setCurrency(shop.currency || "ETB");
       setLanguage(shop.language || "en");
+      setAllowPriceOverride(
+        shop.allowPriceOverride !== undefined
+          ? Boolean(shop.allowPriceOverride)
+          : getDefaultPriceOverride(shop.businessType),
+      );
     },
     [],
   );
@@ -218,7 +226,7 @@ export default function SettingsPage() {
   // 3. Shop update (PATCH /shops/:id)
   async function handleSaveShop(e: React.FormEvent) {
     e.preventDefault();
-    const targetShopId = selectedShopId || activeShopId || profile?.ownedShops?.[0]?.id;
+    const targetShopId = selectedShopId || activeShopId || profile?.ownedShops?.[0]?.id || profile?.shop?.id;
     if (!targetShopId) {
       setErrorMsg(t("settings.noActiveShop"));
       return;
@@ -229,15 +237,20 @@ export default function SettingsPage() {
     setSuccessMsg("");
 
     try {
-      const updated = await updateShop(targetShopId, {
-        name: shopName.trim(),
-        businessType: shopBusinessType,
-        address: shopAddress.trim(),
-        currency: currency.trim().toUpperCase() || "ETB",
-        language,
-      });
+      const payload = isOwner
+        ? {
+            name: shopName.trim(),
+            businessType: shopBusinessType,
+            address: shopAddress.trim(),
+            currency: currency.trim().toUpperCase() || "ETB",
+            language,
+            allowPriceOverride,
+          }
+        : { allowPriceOverride };
 
-      if (targetShopId === activeShopId || (!activeShopId && profile?.ownedShops?.[0]?.id === targetShopId)) {
+      const updated = await updateShop(targetShopId, payload);
+
+      if (isOwner && (targetShopId === activeShopId || (!activeShopId && profile?.ownedShops?.[0]?.id === targetShopId))) {
         setActiveShop({ id: targetShopId, name: updated.name || shopName.trim() });
       }
 
@@ -252,13 +265,26 @@ export default function SettingsPage() {
                   businessType: shopBusinessType,
                   address: shopAddress.trim(),
                   currency: currency.trim().toUpperCase() || "ETB",
+                  allowPriceOverride,
                 }
               : s,
           ),
         });
+      } else if (profile?.shop && profile.shop.id === targetShopId) {
+        setProfile({
+          ...profile,
+          shop: {
+            ...profile.shop,
+            allowPriceOverride,
+          },
+        });
       }
 
-      setSuccessMsg(t("settings.storeSaved", { name: shopName.trim() }));
+      setSuccessMsg(
+        isOwner
+          ? t("settings.storeSaved", { name: shopName.trim() })
+          : t("settings.pricingRuleSaved"),
+      );
       setTimeout(() => setSuccessMsg(""), 3500);
     } catch (err: any) {
       setErrorMsg(err?.message || t("settings.storeFailed"));
@@ -268,6 +294,7 @@ export default function SettingsPage() {
   }
 
   const isOwner = profile?.role === "OWNER" || authUser?.role === "OWNER";
+  const isAdmin = profile?.role === "ADMIN" || authUser?.role === "ADMIN";
   const ownedShops = profile?.ownedShops || [];
 
   return (
@@ -666,6 +693,26 @@ export default function SettingsPage() {
                     className="h-9 w-full rounded-md border border-zinc-200/80 bg-white px-3 text-xs text-zinc-900 placeholder:text-zinc-400 shadow-2xs transition-colors focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                   />
                 </div>
+
+                {/* Flexible Pricing / Bargaining Toggle */}
+                <div className="sm:col-span-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+                  <label className="flex items-start justify-between gap-4 cursor-pointer">
+                    <div className="space-y-0.5">
+                      <span className="text-xs font-semibold text-zinc-900 block">
+                        {t("settings.allowPriceOverrideLabel")}
+                      </span>
+                      <span className="text-[11px] text-zinc-500 block">
+                        {t("settings.allowPriceOverrideDesc")}
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={allowPriceOverride}
+                      onChange={(e) => setAllowPriceOverride(e.target.checked)}
+                      className="mt-0.5 size-4 rounded border-zinc-300 text-[#5B4FE9] focus:ring-[#5B4FE9]"
+                    />
+                  </label>
+                </div>
               </div>
             </div>
 
@@ -680,6 +727,55 @@ export default function SettingsPage() {
               >
                 <Check className="size-3.5 text-indigo-400" />
                 <span>{isSavingShop ? t("settings.savingStore") : t("settings.updateStore")}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------------ */}
+      {/* 4. POS Pricing & Bargaining Rule (For Shop Admins)                 */}
+      {/* ------------------------------------------------------------------ */}
+      {!isOwner && isAdmin && (activeShopId || profile?.shop?.id) && (
+        <div className="rounded-xl border border-zinc-200/80 bg-white shadow-2xs overflow-hidden">
+          <div className="flex items-center gap-2 border-b border-zinc-200/80 bg-zinc-50/60 px-5 py-3.5">
+            <Shield className="size-4 text-zinc-500" />
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider font-mono text-zinc-800">
+                {t("settings.pricingRulesTitle")}
+              </h2>
+              <p className="text-[11px] text-zinc-500">{t("settings.pricingRulesSub")}</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveShop}>
+            <div className="p-5 sm:p-6">
+              <label className="flex items-start justify-between gap-4 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-3.5 cursor-pointer">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-semibold text-zinc-900 block">
+                    {t("settings.allowPriceOverrideLabel")}
+                  </span>
+                  <span className="text-[11px] text-zinc-500 block">
+                    {t("settings.allowPriceOverrideDesc")}
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={allowPriceOverride}
+                  onChange={(e) => setAllowPriceOverride(e.target.checked)}
+                  className="mt-0.5 size-4 rounded border-zinc-300 text-[#5B4FE9] focus:ring-[#5B4FE9]"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end border-t border-zinc-200/80 bg-zinc-50/30 px-5 py-3">
+              <button
+                type="submit"
+                disabled={isSavingShop}
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-md bg-slate-900 px-3.5 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-slate-800 active:scale-95 disabled:opacity-50"
+              >
+                <Check className="size-3.5 text-indigo-400" />
+                <span>{isSavingShop ? t("settings.savingStore") : t("settings.savePricingRule")}</span>
               </button>
             </div>
           </form>

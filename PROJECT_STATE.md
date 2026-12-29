@@ -114,7 +114,11 @@ Completed Multi-Debt Selection and "Pay All at Once" settlement across both back
 - Tested end to end on a temporary database: raise, lower, custom total, credit, offline sync, return.
 - Sales saved before the fix hold the list price; correct from receipts or notes if any.
 
-**Open (backend, older problem):** partial returns give wrong totals. Reports (`analyticsService`, `status: 'COMPLETED'`) drop the whole sale; the dashboard (`dashboardService`) keeps the full sale and cost without subtracting the return.
+**Partial returns: fixed, not pushed** (`pos-backend` branch `fix/return-totals` + this branch).
+- New column `SaleItem.returnedQuantity` (migration `20261229120000`); the database must get it when the backend deploys.
+- Dashboard, reports, product report, sales history and top customers count sales net of returns; an item cannot be returned twice.
+- 27 older partial returns have no item record: totals subtract the refunded money, but per-item figures and cost still count them in full.
+- Not handled: a refund ignores a discount given on the whole sale.
 
 ## In progress
 - Frontend design language fully migrated. Palette: `#5B4FE9` (Electric Indigo) + `#0F172A` (Slate-900 fills) + zinc text/surfaces + semantic status tokens.

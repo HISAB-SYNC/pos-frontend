@@ -39,6 +39,7 @@ import {
   offlineSaleToSale,
 } from "@/lib/offline";
 import { MOCK_IDS } from "@/lib/mock/data";
+import { netQuantity, netSaleTotal, paidUnitPrice } from "@/lib/utils/sale-net";
 import { exportToCsv } from "@/lib/utils/export";
 import { useAuthStore } from "@/stores/auth-store";
 import { useShopStore } from "@/stores/shop-store";
@@ -74,7 +75,7 @@ function computeSaleFinancials(sale: Sale) {
     return { revenue: 0, cogs: 0, netProfit: 0, marginPct: 0, hasCostData: false };
   }
 
-  const revenue = parseFloat(String(sale.totalAmount || "0")) || 0;
+  const revenue = netSaleTotal(sale);
   let cogs = 0;
   let hasCostData = false;
 
@@ -90,7 +91,7 @@ function computeSaleFinancials(sale: Sale) {
           ? parseFloat(String(rawCost))
           : undefined;
       if (bp !== undefined && !isNaN(bp)) {
-        cogs += it.quantity * bp;
+        cogs += netQuantity(it) * bp;
         hasCostData = true;
       }
     }
@@ -210,14 +211,16 @@ function SaleReturnModal({
       reason: string;
     }>
   >(() => {
-    return (sale.items || []).map((it) => ({
-      productId: it.productId,
-      name: it.product?.name || it.name || t("orders.item"),
-      soldQty: it.quantity,
-      unitPrice: parseFloat(String(it.unitPrice || "0")),
-      returnQty: 0,
-      reason: "Defective / Damaged",
-    }));
+    return (sale.items || [])
+      .filter((it) => netQuantity(it) > 0)
+      .map((it) => ({
+        productId: it.productId,
+        name: it.product?.name || it.name || t("orders.item"),
+        soldQty: netQuantity(it),
+        unitPrice: paidUnitPrice(it),
+        returnQty: 0,
+        reason: "Defective / Damaged",
+      }));
   });
 
   const [refundMethod, setRefundMethod] = useState<string>("CASH");
@@ -286,9 +289,7 @@ function SaleReturnModal({
         (it) => it.returnQty === it.soldQty,
       );
       const backendSale =
-        res && typeof res === "object" && "data" in res && (res as any).data?.sale
-          ? (res as any).data.sale
-          : null;
+        (res as any)?.sale ?? (res as any)?.data?.sale ?? null;
       const resolvedStatus =
         backendSale?.status || (isAllReturned ? "RETURNED" : "PARTIAL_RETURN");
 
@@ -792,7 +793,7 @@ function FinancialAuditReportModal({
   const activeSales = sales.filter((s) => isSaleActive(s.status));
 
   const totalRevenue = activeSales.reduce(
-    (sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0),
+    (sum, s) => sum + netSaleTotal(s),
     0,
   );
 
@@ -807,21 +808,21 @@ function FinancialAuditReportModal({
   // Tender Breakdown
   const cashTotal = activeSales
     .filter((s) => (s.paymentMethod || "").toUpperCase() === "CASH")
-    .reduce((sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0), 0);
+    .reduce((sum, s) => sum + netSaleTotal(s), 0);
 
   const bankTotal = activeSales
     .filter((s) => {
       const m = (s.paymentMethod || "").toUpperCase();
       return m === "BANK" || m === "CARD" || m === "BANK_TRANSFER";
     })
-    .reduce((sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0), 0);
+    .reduce((sum, s) => sum + netSaleTotal(s), 0);
 
   const telebirrTotal = activeSales
     .filter((s) => {
       const m = (s.paymentMethod || "").toUpperCase();
       return m === "TELEBIRR" || m === "MOBILE";
     })
-    .reduce((sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0), 0);
+    .reduce((sum, s) => sum + netSaleTotal(s), 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-[2px]">
@@ -1228,7 +1229,7 @@ export default function SalesHistoryPage() {
   const totalRevenue = useMemo(
     () =>
       activeFilteredSales.reduce(
-        (sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0),
+        (sum, s) => sum + netSaleTotal(s),
         0,
       ),
     [activeFilteredSales],
@@ -1259,7 +1260,7 @@ export default function SalesHistoryPage() {
   const todayRevenue = useMemo(
     () =>
       todaySalesList.reduce(
-        (sum, s) => sum + (parseFloat(String(s.totalAmount || "0")) || 0),
+        (sum, s) => sum + netSaleTotal(s),
         0,
       ),
     [todaySalesList],

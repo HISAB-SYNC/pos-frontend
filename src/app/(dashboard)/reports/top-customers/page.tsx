@@ -17,6 +17,7 @@ import { MOCK_IDS } from "@/lib/mock/data";
 import { exportToCsv } from "@/lib/utils/export";
 import { periodLabel, rangeFor, type Preset } from "@/lib/utils/report-range";
 import { useShopStore } from "@/stores/shop-store";
+import { netSaleTotal } from "@/lib/utils/sale-net";
 
 type SortKey = "name" | "orders" | "spent" | "average" | "last";
 
@@ -42,7 +43,7 @@ function buildRows(sales: Sale[]): CustomerRow[] {
   for (const sale of sales) {
     if (!sale.customerId) continue;
     if (EXCLUDED_STATUSES.has((sale.status || "COMPLETED").toUpperCase())) continue;
-    const amount = parseFloat(sale.totalAmount || "0") || 0;
+    const amount = netSaleTotal(sale);
     const when = new Date(sale.createdAt).getTime() || 0;
     const row = map.get(sale.customerId) ?? {
       customerId: sale.customerId,

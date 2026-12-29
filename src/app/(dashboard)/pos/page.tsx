@@ -621,7 +621,7 @@ function MeasureItemModal({
   const [activeTab, setActiveTab] = useState<"MEASURE" | "BUDGET">("MEASURE");
   const [quantityInput, setQuantityInput] = useState<string>(String(item.quantity));
   const [budgetInput, setBudgetInput] = useState<string>("");
-  const [isCustomPrice, setIsCustomPrice] = useState<boolean>(item.isCustomPrice || false);
+  const [isCustomPrice, setIsCustomPrice] = useState<boolean>(item.customTotal !== undefined);
   const [customPriceInput, setCustomPriceInput] = useState<string>(
     item.customTotal !== undefined ? String(item.customTotal) : ""
   );
@@ -2513,6 +2513,13 @@ export default function PosPage() {
               setProducts((prev) =>
                 prev.map((p) =>
                   p.id === priceEditItem.product.id ? { ...p, price: String(newUnitPrice) } : p,
+                ),
+              );
+              setCart((prev) =>
+                prev.map((item) =>
+                  item.product.id === priceEditItem.product.id
+                    ? { ...item, product: { ...item.product, price: String(newUnitPrice) } }
+                    : item,
                 ),
               );
             }

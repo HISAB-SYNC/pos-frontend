@@ -4,6 +4,10 @@
 Completed Multi-Debt Selection and "Pay All at Once" settlement across both backend (`pos-backend`) and frontend (`pos-frontend`). Merchants can settle all open debt vouchers in one click or select specific vouchers via checkboxes across Customer Ledger modals, Customer History drawers, and the All Debts table with atomic batch backend synchronization.
 
 ## Decisions made
+- **Vercel copy shows a "moved" page (branch `feat/vercel-moved-page`, not pushed)**:
+  - `src/proxy.ts` rewrites every page to `/moved` when `VERCEL=1`; the VPS build is unchanged and `/moved` is a 404 there.
+  - The page links to `https://pos.andalustech.et` and lists any offline sales left in that browser (read-only).
+  - Older Vercel deployment and preview links still serve the old app until deleted.
 - **Backend Batch Payment Endpoint (`pos-backend`)**:
   - In [src/routes/debtRoutes.js](file:///home/muhammed/Projects/pos-backend/src/routes/debtRoutes.js), mounted `POST /shops/:shopId/debts/batch-payments` authorized for `OWNER`, `ADMIN`, and `SALES` (placed before `/:id/payments` parameter route).
   - In [src/controllers/debtController.js](file:///home/muhammed/Projects/pos-backend/src/controllers/debtController.js), implemented `handleBatchPayment`.

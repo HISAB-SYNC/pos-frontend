@@ -109,6 +109,21 @@ Completed Multi-Debt Selection and "Pay All at Once" settlement across both back
 
 - **POS price button and deal badge (branch `fix/price-button-and-deal-badge`, not pushed)**: the cart unit price is now an outlined "Change" button; the deal badge stays when quantity changes. Flexible pricing itself is merged (frontend PR #25; `pos-backend` PR #1). Cost price is now required (product forms here, `pos-backend` branch `feat/require-cost-price`, not pushed). Open: older products without a cost price still have no floor; POS cannot warn cashiers below cost before checkout because the API hides cost from them.
 
+## URGENT: changed POS price is not saved (planned: afternoon of 2026-12-29)
+**Problem:** a price changed at checkout (e.g. 65 -> 70, or lower) is recorded at the list price in sales history.
+
+**Cause (from reading code):** `createSale` in `src/lib/api/sales.ts` posts items as `{ productId, quantity }` only. `unitPrice` and custom totals are dropped. The backend already accepts them.
+
+**Affects:** sale total, revenue, profit, funds balances, credit debt, and the cashier below-cost check.
+
+**Plan**
+- [ ] Send `unitPrice` and, when set, `customTotal` per item in `createSale`.
+- [ ] Offline sync: send `customTotal` too (`sync-engine.ts`, `syncOfflineSalesBatch`; `unitPrice` is already sent).
+- [ ] Test on a temporary database: raise, lower, weighed item with custom total, credit/partial payment, offline sync, return.
+- [ ] Match the cart total against receipt, sales history, dashboard, reports, funds and debt.
+- [ ] Check profit/revenue code (`reports/page.tsx`, `api/dashboard.ts`, `api/analytics.ts`) uses saved sale values, not current product prices.
+- [ ] Sales already saved wrong: the database cannot tell the agreed price; correct from receipts or notes if any.
+
 ## In progress
 - Frontend design language fully migrated. Palette: `#5B4FE9` (Electric Indigo) + `#0F172A` (Slate-900 fills) + zinc text/surfaces + semantic status tokens.
 
